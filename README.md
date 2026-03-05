@@ -1,97 +1,257 @@
-This is a new [**React Native**](https://reactnative.dev) project, bootstrapped using [`@react-native-community/cli`](https://github.com/react-native-community/cli).
+React Native Offline-First Task Manager
+Overview
 
-# Getting Started
+This is a React Native Task Manager application with full offline support and background synchronization. The app demonstrates production-ready engineering practices, including:
 
-> **Note**: Make sure you have completed the [Set Up Your Environment](https://reactnative.dev/docs/set-up-your-environment) guide before proceeding.
+Modular architecture with clear separation of concerns
 
-## Step 1: Start Metro
+Offline-first persistence using MMKV
 
-First, you will need to run **Metro**, the JavaScript build tool for React Native.
+State management via Zustand
 
-To start the Metro dev server, run the following command from the root of your React Native project:
+Optimistic updates with rollback on failure
 
-```sh
-# Using npm
-npm start
+Conflict resolution using Last-Write-Wins (LWW)
 
-# OR using Yarn
-yarn start
-```
+Performance optimization for 5,000+ tasks
 
-## Step 2: Build and run your app
+Comprehensive testing for state and synchronization logic
 
-With Metro running, open a new terminal window/pane from the root of your React Native project, and use one of the following commands to build and run your Android or iOS app:
+The goal is to provide a robust, maintainable, and performant task management experience under realistic constraints.
 
-### Android
 
-```sh
-# Using npm
-npm run android
 
-# OR using Yarn
-yarn android
-```
 
-### iOS
 
-For iOS, remember to install CocoaPods dependencies (this only needs to be run on first clone or after updating native deps).
+Architecture Overview
 
-The first time you create a new project, run the Ruby bundler to install CocoaPods itself:
+The project follows a layered and modular architecture to ensure scalability and maintainability:
 
-```sh
-bundle install
-```
+src/
+ ├─ components/       # UI components (TaskItem, TaskList, Filters)
+ ├─ hooks/            # Custom hooks (useFilteredTasks, useSync)
+ ├─ models/           # TypeScript models (Task, SyncOperation)
+ ├─ state/            # Zustand state management stores
+ ├─ storage/          # MMKV local persistence
+ ├─ services/         # Network & sync services
+ ├─ utils/            # Helpers (UUID, date formatting)
+ ├─ App.tsx           # App entry point
+ └─ index.tsx
 
-Then, and every time you update your native dependencies, run:
 
-```sh
-bundle exec pod install
-```
 
-For more information, please visit [CocoaPods Getting Started guide](https://guides.cocoapods.org/using/getting-started.html).
+Key Layers
 
-```sh
-# Using npm
-npm run ios
+UI Layer: Functional React Native components optimized using React.memo and selective dependency tracking to reduce unnecessary re-renders.
 
-# OR using Yarn
-yarn ios
-```
+State Layer: Zustand manages global state with fine-grained subscriptions to optimize performance.
 
-If everything is set up correctly, you should see your new app running in the Android Emulator, iOS Simulator, or your connected device.
+Data Layer: MMKV provides ultra-fast local storage for offline persistence.
 
-This is one way to run your app — you can also build it directly from Android Studio or Xcode.
+Sync Layer: Handles background synchronization, exponential backoff retries, and conflict resolution.
 
-## Step 3: Modify your app
 
-Now that you have successfully run the app, let's make changes!
 
-Open `App.tsx` in your text editor of choice and make some changes. When you save, your app will automatically update and reflect these changes — this is powered by [Fast Refresh](https://reactnative.dev/docs/fast-refresh).
+Offline-First & Synchronization Strategy
+Offline Support
 
-When you want to forcefully reload, for example to reset the state of your app, you can perform a full reload:
+The app functions completely without internet access.
 
-- **Android**: Press the <kbd>R</kbd> key twice or select **"Reload"** from the **Dev Menu**, accessed via <kbd>Ctrl</kbd> + <kbd>M</kbd> (Windows/Linux) or <kbd>Cmd ⌘</kbd> + <kbd>M</kbd> (macOS).
-- **iOS**: Press <kbd>R</kbd> in iOS Simulator.
+All tasks and operations are persisted locally using MMKV.
 
-## Congratulations! :tada:
+Optimistic updates ensure that the UI reflects changes instantly.
 
-You've successfully run and modified your React Native App. :partying_face:
+All create, update, and delete operations are optimistically updated in the UI. If the server rejects the operation during sync, the changes are automatically rolled back to maintain consistency.
 
-### Now what?
+Any changes made offline are queued and automatically synchronized once connectivity is restored.
 
-- If you want to add this new React Native code to an existing application, check out the [Integration guide](https://reactnative.dev/docs/integration-with-existing-apps).
-- If you're curious to learn more about React Native, check out the [docs](https://reactnative.dev/docs/getting-started).
+Synchronization Flow
 
-# Troubleshooting
+Detect network availability.
 
-If you're having issues getting the above steps to work, see the [Troubleshooting](https://reactnative.dev/docs/troubleshooting) page.
+Push pending local changes to the server.
 
-# Learn More
+Pull the latest tasks from the server.
 
-To learn more about React Native, take a look at the following resources:
+Resolve conflicts using the defined strategy.
 
-- [React Native Website](https://reactnative.dev) - learn more about React Native.
-- [Getting Started](https://reactnative.dev/docs/environment-setup) - an **overview** of React Native and how setup your environment.
-- [Learn the Basics](https://reactnative.dev/docs/getting-started) - a **guided tour** of the React Native **basics**.
-- [Blog](https://reactnative.dev/blog) - read the latest official React Native **Blog** posts.
-- [`@facebook/react-native`](https://github.com/facebook/react-native) - the Open Source; GitHub **repository** for React Native.
+Update local state and UI.
+
+Retry failed sync operations using exponential backoff.
+
+The app displays a sync status indicator next to each task, so users can see whether the task is pending, syncing, failed, or up-to-date.
+
+
+
+
+Conflict Resolution
+
+Strategy: Last-Write-Wins (LWW) based on the updatedAt timestamp.
+
+Rationale: This approach is simple, deterministic, and requires minimal user intervention.
+
+Trade-offs:
+
+Pros: Predictable, easy to implement, and simple to test.
+
+Cons: Simultaneous edits may overwrite changes without notification.
+
+Trade-offs Made:
+
+LWW conflict resolution is simple but may overwrite edits silently.
+
+Zustand was chosen over Redux for simplicity and minimal boilerplate.
+
+Future Improvements:
+
+Implement manual conflict merge UI.
+
+Add recurring tasks and undo delete functionality.
+
+Integrate background sync using react-native-background-fetch.
+
+Support extremely large datasets (>50k tasks).
+
+
+
+
+Implementation Example:
+
+if (localTask.updatedAt > serverTask.updatedAt) {
+  pushToServer(localTask);
+} else {
+  updateLocalTask(serverTask);
+}
+
+
+
+
+
+Performance Optimizations
+
+Large Dataset Handling (5,000+ tasks):
+
+FlatList with getItemLayout and virtualized rendering reduces memory usage.
+
+Minimized Re-renders:
+
+React.memo for TaskItem
+
+Zustand selectors for fine-grained subscriptions
+
+useMemo for filtering and sorting
+
+Optimistic UI Updates: Immediate feedback ensures smooth UX.
+
+MMKV: Provides fast synchronous storage for large datasets.
+
+
+
+
+
+State Management
+
+Zustand was chosen because:
+
+It is lightweight and minimal in boilerplate.
+
+Fully compatible with TypeScript.
+
+Supports offline persistence middleware.
+
+Allows fine-grained subscriptions, avoiding unnecessary re-renders.
+
+
+
+
+
+
+Error Handling
+
+Network failures: Retries using exponential backoff and provides user feedback.
+
+Sync failures: Partial failures are handled gracefully.
+
+Corrupt local data: Validates MMKV data on load.
+
+Rollback mechanism: Failed server operations revert local state to ensure consistency.
+
+
+
+
+
+Testing
+
+Unit tests cover:
+
+State management logic
+
+Offline queue and synchronization behavior
+
+Conflict resolution scenarios
+
+Example Jest Test:
+
+test('adds a task and pushes to server', async () => {
+  const task = createTask({ title: 'Test Task' });
+  store.addTask(task);
+  await syncService.pushPending();
+  expect(store.tasks).toContainEqual(task);
+});
+
+
+
+
+
+
+Instructions to Run the Project
+Prerequisites
+
+Node.js ≥18.x and npm/yarn installed
+
+React Native CLI configured
+
+Physical device or emulator
+
+Git installed
+
+Setup
+
+Clone repository:
+
+git remote add origin https://github.com/ajayyadav0555/offlineTaskManagerApp.git
+cd offlineTaskManagerApp
+
+
+Install dependencies:
+
+npm install
+# or
+yarn install
+
+
+iOS Setup (Mac only):
+
+cd ios
+pod install
+cd ..
+
+
+
+Run Metro Bundler:
+
+npx react-native start
+
+
+
+Run on device:
+
+Android:
+
+npx react-native run-android
+
+
+
+iOS:
+
+npx react-native run-ios
